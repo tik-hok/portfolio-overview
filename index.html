@@ -306,35 +306,44 @@ async function fetchFX() {
 }
 const nowStr = () => { const d = new Date(); return `${d.getMonth()+1}/${d.getDate()} ${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}`; };
 
-let busy = false;
+let busy = false, queued = null, lastFull = 0, fxFail = false;
+const failed = new Set();            // qkeys whose last fetch failed
 async function refresh(only) {
-  if (busy) return; busy = true;
+  if (busy) { queued = (queued === 'all' || !only) ? 'all' : (queued || []).concat(only); return; }
+  busy = true;
   const btn = $('#refreshBtn'); btn.disabled = true; btn.textContent = '更新中…';
   setStatus('正在抓取最新報價…');
-  const list = only ? [only] : S.holdings;
-  const seen = new Set(), jobs = [], fails = [];
-  if (!only) jobs.push(fetchFX().catch(() => fails.push('匯率')));
+  const list = only ? [].concat(only) : S.holdings;
+  const seen = new Set(), jobs = [];
+  if (!only) jobs.push(fetchFX().then(() => fxFail = false, () => fxFail = true));
   for (const h of list) {
     if (h.m === 'CASH') continue;
     const k = qkey(h); if (seen.has(k)) continue; seen.add(k);
-    if (h.m === 'BTC') jobs.push(fetchBTC().catch(() => fails.push('BTC')));
+    const ok = () => failed.delete(k), bad = () => failed.add(k);
+    if (h.m === 'BTC') jobs.push(fetchBTC().then(ok, bad));
     else {
-      jobs.push(fetchStock(h).catch(() => fails.push(h.code)));
+      jobs.push(fetchStock(h).then(ok, bad));
       jobs.push(fetchInfo(h));
     }
   }
   await Promise.all(jobs);
-  if (!only) C.at = nowStr();
+  if (!only) { C.at = nowStr(); lastFull = Date.now(); }
   saveC(); busy = false; btn.disabled = false; btn.textContent = '↻ 更新報價';
   render();
-  setStatus(null, fails);
+  if (queued) { const q = queued; queued = null; refresh(q === 'all' ? undefined : q); }
 }
-function setStatus(msg, fails) {
+function setStatus(msg) {
   const el = $('#status');
   if (msg) { el.textContent = msg; return; }
+  const bad = [...new Set(S.holdings.filter(h => h.m !== 'CASH' && !(h.manual > 0) && failed.has(qkey(h))).map(h => h.code))];
+  if (fxFail) bad.unshift('匯率');
   el.innerHTML = (C.at ? `報價更新於 ${C.at}` : '尚未更新報價') +
-    (fails && fails.length ? ` · <span class="err">抓不到：${fails.join('、')}（可確認代號，或在價格欄手動輸入）</span>` : '');
+    (bad.length ? ` · <span class="err">抓不到：${esc(bad.join('、'))}（可確認代號，或在價格欄手動輸入）</span>` : '');
 }
+// 回到這個分頁時，報價超過 10 分鐘就自動更新
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible' && Date.now() - lastFull > 10 * 60e3) refresh();
+});
 
 /* ---------- render ---------- */
 function render() {
@@ -359,6 +368,7 @@ function render() {
   renderLegend(byCat, total);
   renderCcy(vals, total);
   renderHoldings(vals, total, byCat);
+  if (!busy) setStatus();
 }
 
 function arcPath(cx, cy, r0, r1, a0, a1) {
@@ -560,7 +570,7 @@ $('#importBtn').onclick = () => {
 /* ---------- start ---------- */
 renderTargets();
 if (hasTargets()) $('#targetBox').open = true;
-render(); setStatus();
+render();
 refresh();
 })();
 </script>
