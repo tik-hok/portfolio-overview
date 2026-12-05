@@ -1,0 +1,568 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>整體資產配置一覽</title>
+<style>
+:root{
+  color-scheme: light;
+  --bg:#f5f6f8; --surface-1:#ffffff; --surface-2:#f0f2f5; --line:#e2e5ea;
+  --text-primary:#191919; --text-secondary:#666666; --accent:#257de0;
+  --up:#d93025; --down:#108a3a;
+  --s1:#257de0; --s2:#f47230; --s3:#00b894; --s4:#f2a600; --s5:#ee7fac; --s6:#008a17;
+}
+@media (prefers-color-scheme: dark){
+  :root{
+    color-scheme: dark;
+    --bg:#121212; --surface-1:#191919; --surface-2:#232323; --line:#333;
+    --text-primary:#efefef; --text-secondary:#9c9c9c; --accent:#338ced;
+    --up:#ff6b5e; --down:#3ccf6a;
+    --s1:#338ced; --s2:#e76624; --s3:#00a888; --s4:#d28e05; --s5:#e24d8b; --s6:#0aac23;
+  }
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text-primary);
+  font-family:-apple-system,"Segoe UI","Noto Sans TC","Microsoft JhengHei",sans-serif;font-size:15px;line-height:1.5}
+.wrap{max-width:920px;margin:0 auto;padding:16px 14px 60px}
+header{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-bottom:12px}
+h1{font-size:22px;margin:0;flex:1 1 auto}
+h2{font-size:17px;margin:0 0 10px}
+.card{background:var(--surface-1);border:1px solid var(--line);border-radius:14px;padding:16px;margin-bottom:14px}
+button,select,input{font:inherit;color:inherit}
+button{cursor:pointer;border:1px solid var(--line);background:var(--surface-1);border-radius:10px;padding:8px 14px;min-height:40px}
+button.primary{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}
+button.ghost{background:transparent}
+button:disabled{opacity:.6;cursor:wait}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.seg button{border:0;border-radius:0;min-height:38px;padding:6px 12px;background:var(--surface-1)}
+.seg button.on{background:var(--accent);color:#fff}
+input,select{background:var(--surface-2);border:1px solid var(--line);border-radius:9px;padding:8px 10px;min-height:40px}
+input:focus,select:focus{outline:2px solid var(--accent);outline-offset:-1px}
+.muted{color:var(--text-secondary)}
+.small{font-size:13px}
+.status{font-size:13px;color:var(--text-secondary);width:100%}
+.status .err{color:var(--up)}
+
+/* summary */
+.total-label{font-size:13px;color:var(--text-secondary)}
+.total{font-size:32px;font-weight:700;letter-spacing:.5px;font-variant-numeric:tabular-nums}
+.sumgrid{display:grid;grid-template-columns:220px 1fr;gap:18px;align-items:center;margin-top:8px}
+@media (max-width:640px){.sumgrid{grid-template-columns:1fr}.donut-box{justify-self:center}}
+.donut-box{position:relative;width:220px;height:220px}
+.donut-box svg{width:100%;height:100%}
+.donut-center{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;pointer-events:none;text-align:center}
+.donut-center b{font-size:20px;font-variant-numeric:tabular-nums}
+.tip{position:fixed;pointer-events:none;background:var(--surface-1);border:1px solid var(--line);border-radius:8px;padding:6px 10px;font-size:13px;box-shadow:0 4px 14px rgba(0,0,0,.15);display:none;z-index:9}
+table.legend{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+.legend th{font-size:12px;font-weight:500;color:var(--text-secondary);text-align:right;padding:4px 6px;border-bottom:1px solid var(--line)}
+.legend th:first-child{text-align:left}
+.legend td{padding:7px 6px;text-align:right;border-bottom:1px solid var(--line)}
+.legend td:first-child{text-align:left;white-space:nowrap}
+.legend tr.zero td{color:var(--text-secondary)}
+.sw{display:inline-block;width:11px;height:11px;border-radius:3px;margin-right:7px;vertical-align:-1px}
+.diff-buy{color:var(--up)} .diff-sell{color:var(--down)}
+.bar{display:flex;height:12px;border-radius:6px;overflow:hidden;gap:2px;margin:6px 0 4px;background:var(--surface-1)}
+.bar span{display:block;height:100%}
+.chips{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:13px;color:var(--text-secondary)}
+
+/* add */
+.addrow{display:grid;grid-template-columns:1.3fr 1fr auto;gap:8px}
+.addrow2{display:grid;grid-template-columns:auto 1fr auto;gap:8px;margin-top:8px}
+@media (max-width:520px){.addrow{grid-template-columns:1fr 1fr}.addrow button{grid-column:1/-1}}
+.hint{font-size:12.5px;color:var(--text-secondary);margin-top:6px}
+
+/* holdings */
+.group{margin-top:14px}
+.group-h{display:flex;align-items:center;gap:8px;font-weight:600;padding:4px 0 6px;border-bottom:2px solid var(--line)}
+.group-h .gv{margin-left:auto;font-variant-numeric:tabular-nums;font-weight:600}
+.row{display:grid;grid-template-columns:minmax(120px,1.6fr) 110px 1.1fr 1.2fr 34px;gap:8px;align-items:center;padding:9px 0;border-bottom:1px solid var(--line);font-variant-numeric:tabular-nums}
+.row .code{min-width:0}
+.row .code b{font-size:15px}
+.row .code .nm{font-size:12px;color:var(--text-secondary);display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:220px}
+.row input.qty{width:100%;text-align:right;padding:6px 8px;min-height:36px}
+.row .px{text-align:right;font-size:13.5px}
+.row .px .d{font-size:11.5px;color:var(--text-secondary);display:block}
+.row .val{text-align:right}
+.row .val .pct{font-size:12px;color:var(--text-secondary);display:block}
+.row .del{border:0;background:transparent;color:var(--text-secondary);padding:0;min-height:34px;font-size:18px}
+.row .del:hover{color:var(--up)}
+.tag{font-size:11px;border:1px solid var(--line);border-radius:6px;padding:0 5px;margin-left:5px;cursor:pointer;color:var(--text-secondary);background:var(--surface-2)}
+.manual{width:92px;text-align:right;padding:4px 6px!important;min-height:30px!important;font-size:13px}
+@media (max-width:600px){
+  .row{grid-template-columns:minmax(0,1fr) 96px 30px;grid-template-areas:"code qty del" "px val val"}
+  .row .code{grid-area:code}.row .qtyc{grid-area:qty}.row .del{grid-area:del}
+  .row .px{grid-area:px;text-align:left}.row .val{grid-area:val}
+}
+.up{color:var(--up)} .down{color:var(--down)}
+.banner{background:var(--surface-2);border-radius:10px;padding:10px 12px;font-size:14px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:12px}
+.banner button{min-height:34px;padding:4px 12px}
+details summary{cursor:pointer;font-weight:600;font-size:16px;list-style:none}
+details summary::before{content:"▸ ";color:var(--text-secondary)}
+details[open] summary::before{content:"▾ "}
+.tgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin-top:12px}
+.tgrid label{font-size:13px;color:var(--text-secondary);display:flex;flex-direction:column;gap:4px}
+.tgrid input{text-align:right}
+textarea{width:100%;min-height:90px;font:12px/1.4 monospace;background:var(--surface-2);color:inherit;border:1px solid var(--line);border-radius:9px;padding:8px}
+footer{font-size:12.5px;color:var(--text-secondary);line-height:1.7}
+.hidden-amt .amt{filter:blur(7px)}
+.empty{padding:18px 0;text-align:center;color:var(--text-secondary)}
+</style>
+</head>
+<body>
+<div class="wrap" id="app">
+  <header>
+    <h1>整體資產配置一覽</h1>
+    <div class="seg" id="ccySeg"><button data-c="TWD">台幣</button><button data-c="USD">美元</button></div>
+    <button class="ghost" id="hideBtn" title="隱藏金額">👁 隱藏金額</button>
+    <button class="primary" id="refreshBtn">↻ 更新報價</button>
+    <div class="status" id="status"></div>
+  </header>
+
+  <div class="banner" id="sampleBanner" style="display:none">
+    目前顯示的是<b>範例資料</b>，可以直接修改，或
+    <button id="clearSample">清空，開始輸入我的資產</button>
+  </div>
+
+  <section class="card">
+    <div class="total-label">總資產（<span id="ccyLabel"></span>）</div>
+    <div class="total amt" id="total">—</div>
+    <div class="chips" id="fxChips"></div>
+    <div class="sumgrid">
+      <div class="donut-box">
+        <svg viewBox="0 0 220 220" id="donut" role="img" aria-label="資產類別比例圖"></svg>
+        <div class="donut-center"><span class="muted small" id="dcLabel">類別數</span><b id="dcVal">—</b></div>
+      </div>
+      <table class="legend" id="legend"></table>
+    </div>
+    <div style="margin-top:14px">
+      <div class="small muted">幣別曝險</div>
+      <div class="bar" id="ccyBar"></div>
+      <div class="chips" id="ccyChips"></div>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>新增持有</h2>
+    <div class="addrow">
+      <input id="addCode" placeholder="代號：2330、0050、VT、AAPL、BTC" autocomplete="off" autocapitalize="characters">
+      <input id="addQty" type="number" inputmode="decimal" step="any" min="0" placeholder="股數 / 顆數">
+      <button class="primary" id="addBtn">＋ 加入</button>
+    </div>
+    <div class="hint">數字開頭 → 台股；英文 → 美股；BTC → 比特幣。個股或 ETF 會自動判斷（點標籤可改）。台股零股直接輸入股數，例如 1 張 = 1000。</div>
+    <div class="addrow2">
+      <select id="cashCcy"><option value="TWD">現金 台幣</option><option value="USD">現金 美元</option></select>
+      <input id="cashAmt" type="number" inputmode="decimal" step="any" min="0" placeholder="金額">
+      <button id="addCash">＋ 現金</button>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>持有明細</h2>
+    <div id="holdings"></div>
+  </section>
+
+  <section class="card">
+    <details id="targetBox">
+      <summary>目標配置（選填）</summary>
+      <div class="hint">填入各類別的目標比例，上方表格就會顯示「要買 / 要賣」多少金額才會回到目標。全部留空則不顯示。</div>
+      <div class="tgrid" id="tgrid"></div>
+      <div class="hint" id="tsum"></div>
+    </details>
+  </section>
+
+  <section class="card">
+    <details>
+      <summary>備份與還原</summary>
+      <div class="hint">資料只存在這台裝置的瀏覽器裡。換手機或電腦時，複製下面的文字貼到另一台的「還原」即可。</div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin:10px 0">
+        <button id="exportBtn">複製備份文字</button>
+        <button id="importBtn">從下方文字還原</button>
+      </div>
+      <textarea id="backupTxt" placeholder="備份文字會出現在這裡；或把備份文字貼進來再按「還原」"></textarea>
+    </details>
+  </section>
+
+  <footer>
+    報價來源：台股、美股為 FinMind 公開資料的<b>最近收盤價</b>（盤中不即時）；比特幣為 CoinGecko 即時價（備援 Binance）；美元匯率為 ExchangeRate-API。抓不到報價時，可在價格欄手動輸入。<br>
+    你的持有資料只存在本機瀏覽器，不會上傳；向報價來源查詢時只會送出代號。<br>
+    本頁僅為計算工具，不構成任何投資建議。
+  </footer>
+</div>
+<div class="tip" id="tip"></div>
+
+<script>
+(() => {
+const KEY = 'pf-overview-v1', CACHE = 'pf-overview-cache-v1';
+const CATS = [
+  {id:'us',    name:'美股個股', color:'--s1'},
+  {id:'usetf', name:'美股ETF',  color:'--s2'},
+  {id:'tw',    name:'台股個股', color:'--s3'},
+  {id:'twetf', name:'台股ETF',  color:'--s4'},
+  {id:'btc',   name:'比特幣',   color:'--s5'},
+  {id:'cash',  name:'現金',     color:'--s6'},
+];
+const FM = 'https://api.finmindtrade.com/api/v4/data';
+const $ = s => document.querySelector(s);
+const uid = () => Math.random().toString(36).slice(2, 9);
+
+const SAMPLE = {
+  sample: true, ccy: 'TWD', hide: false, targets: {},
+  holdings: [
+    {id:uid(), m:'TW', code:'0050', qty:1000},
+    {id:uid(), m:'TW', code:'2330', qty:100},
+    {id:uid(), m:'US', code:'VT', qty:30},
+    {id:uid(), m:'US', code:'AAPL', qty:5},
+    {id:uid(), m:'BTC', code:'BTC', qty:0.02},
+    {id:uid(), m:'CASH', code:'TWD', qty:200000},
+    {id:uid(), m:'CASH', code:'USD', qty:2000},
+  ]
+};
+
+let S, C;
+try { S = JSON.parse(localStorage.getItem(KEY)); } catch(e) {}
+if (!S || !Array.isArray(S.holdings)) S = JSON.parse(JSON.stringify(SAMPLE));
+S.targets = S.targets || {};
+try { C = JSON.parse(localStorage.getItem(CACHE)); } catch(e) {}
+C = C || {q:{}, info:{}, fx:null, fxAt:null, at:null};
+C.q = C.q || {}; C.info = C.info || {};
+
+const save = () => localStorage.setItem(KEY, JSON.stringify(S));
+const saveC = () => localStorage.setItem(CACHE, JSON.stringify(C));
+const css = v => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+
+/* ---------- formatting ---------- */
+const fmt = (n, d = 0) => (n == null || isNaN(n)) ? '—' :
+  n.toLocaleString('zh-TW', {minimumFractionDigits:d, maximumFractionDigits:d});
+const fx = () => C.fx || 32;
+const toDisp = twd => S.ccy === 'USD' ? twd / fx() : twd;
+const money = twd => (S.ccy === 'USD' ? 'US$' : 'NT$') + fmt(toDisp(twd), S.ccy === 'USD' ? 0 : 0);
+const qkey = h => h.m + ':' + h.code;
+
+/* ---------- category & valuation ---------- */
+function catOf(h) {
+  if (h.m === 'BTC') return 'btc';
+  if (h.m === 'CASH') return 'cash';
+  const inf = C.info[qkey(h)] || {};
+  let etf = h.kind ? h.kind === 'etf' : (inf.etf != null ? inf.etf : (h.m === 'TW' && /^00/.test(h.code)));
+  return h.m === 'US' ? (etf ? 'usetf' : 'us') : (etf ? 'twetf' : 'tw');
+}
+function priceOf(h) {            // returns {p, ccy, src}
+  if (h.m === 'CASH') return {p:1, ccy:h.code};
+  if (h.manual > 0) return {p:h.manual, ccy: h.m === 'TW' ? 'TWD' : 'USD', src:'manual'};
+  const q = C.q[qkey(h)];
+  if (!q) return {p:null, ccy: h.m === 'TW' ? 'TWD' : 'USD'};
+  return {p:q.p, ccy:q.ccy, q};
+}
+function valueTWD(h) {
+  const {p, ccy} = priceOf(h);
+  if (p == null || !(h.qty > 0)) return 0;
+  const v = p * h.qty;
+  return ccy === 'USD' ? v * fx() : v;
+}
+
+/* ---------- fetching ---------- */
+async function getJSON(url, ms = 12000) {
+  const ctl = new AbortController(); const t = setTimeout(() => ctl.abort(), ms);
+  try { const r = await fetch(url, {signal:ctl.signal}); if (!r.ok) throw new Error(r.status); return await r.json(); }
+  finally { clearTimeout(t); }
+}
+const isoDaysAgo = d => new Date(Date.now() - d * 864e5).toISOString().slice(0, 10);
+
+async function fetchStock(h) {
+  const tw = h.m === 'TW';
+  const ds = tw ? 'TaiwanStockPrice' : 'USStockPrice';
+  const j = await getJSON(`${FM}?dataset=${ds}&data_id=${encodeURIComponent(h.code)}&start_date=${isoDaysAgo(20)}`);
+  const rows = (j.data || []).filter(r => (tw ? r.close : r.Close) > 0);
+  if (!rows.length) throw new Error('查無報價');
+  const last = rows[rows.length - 1], prev = rows[rows.length - 2];
+  const p = tw ? last.close : last.Close, pp = prev ? (tw ? prev.close : prev.Close) : null;
+  C.q[qkey(h)] = {p, prev:pp, date:last.date, ccy: tw ? 'TWD' : 'USD'};
+}
+async function fetchInfo(h) {
+  const k = qkey(h); if (C.info[k] && C.info[k].name) return;
+  const ds = h.m === 'TW' ? 'TaiwanStockInfo' : 'USStockInfo';
+  try {
+    const j = await getJSON(`${FM}?dataset=${ds}&data_id=${encodeURIComponent(h.code)}`);
+    const r = (j.data || [])[0]; if (!r) return;
+    const etf = h.m === 'TW' ? r.industry_category === 'ETF' || /^00/.test(h.code)
+                             : /ETF/i.test(r.Subsector || '') || /\bETF\b/i.test(r.stock_name || '');
+    C.info[k] = {name:r.stock_name, etf};
+  } catch(e) {}
+}
+async function fetchBTC() {
+  try {
+    const j = await getJSON('https://api.coingecko.com/api/v3/simple/price?ids=bitcoin&vs_currencies=usd&include_24hr_change=true');
+    const p = j.bitcoin.usd, ch = j.bitcoin.usd_24h_change;
+    C.q['BTC:BTC'] = {p, prev: ch != null ? p / (1 + ch / 100) : null, date: nowStr(), ccy:'USD', live:true};
+  } catch(e) {
+    const j = await getJSON('https://api.binance.com/api/v3/ticker/24hr?symbol=BTCUSDT');
+    C.q['BTC:BTC'] = {p:+j.lastPrice, prev:+j.prevClosePrice, date: nowStr(), ccy:'USD', live:true};
+  }
+}
+async function fetchFX() {
+  const j = await getJSON('https://open.er-api.com/v6/latest/USD');
+  if (j.rates && j.rates.TWD) { C.fx = j.rates.TWD; C.fxAt = nowStr(); }
+}
+const nowStr = () => { const d = new Date(); return `${d.getMonth()+1}/${d.getDate()} ${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}`; };
+
+let busy = false;
+async function refresh(only) {
+  if (busy) return; busy = true;
+  const btn = $('#refreshBtn'); btn.disabled = true; btn.textContent = '更新中…';
+  setStatus('正在抓取最新報價…');
+  const list = only ? [only] : S.holdings;
+  const seen = new Set(), jobs = [], fails = [];
+  if (!only) jobs.push(fetchFX().catch(() => fails.push('匯率')));
+  for (const h of list) {
+    if (h.m === 'CASH') continue;
+    const k = qkey(h); if (seen.has(k)) continue; seen.add(k);
+    if (h.m === 'BTC') jobs.push(fetchBTC().catch(() => fails.push('BTC')));
+    else {
+      jobs.push(fetchStock(h).catch(() => fails.push(h.code)));
+      jobs.push(fetchInfo(h));
+    }
+  }
+  await Promise.all(jobs);
+  if (!only) C.at = nowStr();
+  saveC(); busy = false; btn.disabled = false; btn.textContent = '↻ 更新報價';
+  render();
+  setStatus(null, fails);
+}
+function setStatus(msg, fails) {
+  const el = $('#status');
+  if (msg) { el.textContent = msg; return; }
+  el.innerHTML = (C.at ? `報價更新於 ${C.at}` : '尚未更新報價') +
+    (fails && fails.length ? ` · <span class="err">抓不到：${fails.join('、')}（可確認代號，或在價格欄手動輸入）</span>` : '');
+}
+
+/* ---------- render ---------- */
+function render() {
+  document.body.classList.toggle('hidden-amt', !!S.hide);
+  $('#hideBtn').textContent = S.hide ? '👁 顯示金額' : '👁 隱藏金額';
+  document.querySelectorAll('#ccySeg button').forEach(b => b.classList.toggle('on', b.dataset.c === S.ccy));
+  $('#ccyLabel').textContent = S.ccy === 'USD' ? '美元' : '台幣';
+  $('#sampleBanner').style.display = S.sample ? 'flex' : 'none';
+
+  const vals = S.holdings.map(h => ({h, v:valueTWD(h), cat:catOf(h)}));
+  const total = vals.reduce((a, x) => a + x.v, 0);
+  const byCat = Object.fromEntries(CATS.map(c => [c.id, 0]));
+  vals.forEach(x => byCat[x.cat] += x.v);
+
+  $('#total').textContent = money(total);
+  const btc = C.q['BTC:BTC'];
+  $('#fxChips').innerHTML =
+    `<span>美元匯率 1 USD = ${fmt(fx(), 2)} TWD${C.fx ? '' : '（預設值，請按更新）'}</span>` +
+    (btc ? `<span>BTC = US$${fmt(btc.p, 0)}</span>` : '');
+
+  renderDonut(byCat, total);
+  renderLegend(byCat, total);
+  renderCcy(vals, total);
+  renderHoldings(vals, total, byCat);
+}
+
+function arcPath(cx, cy, r0, r1, a0, a1) {
+  const p = (r, a) => [cx + r * Math.sin(a), cy - r * Math.cos(a)];
+  const large = a1 - a0 > Math.PI ? 1 : 0;
+  const [x0, y0] = p(r1, a0), [x1, y1] = p(r1, a1), [x2, y2] = p(r0, a1), [x3, y3] = p(r0, a0);
+  return `M${x0},${y0}A${r1},${r1} 0 ${large} 1 ${x1},${y1}L${x2},${y2}A${r0},${r0} 0 ${large} 0 ${x3},${y3}Z`;
+}
+function renderDonut(byCat, total) {
+  const svg = $('#donut'); const surf = css('--surface-1');
+  const live = CATS.filter(c => byCat[c.id] > 0);
+  let html = `<circle cx="110" cy="110" r="84" fill="none" stroke="${css('--surface-2')}" stroke-width="40"/>`;
+  if (total > 0) {
+    let a = 0;
+    for (const c of live) {
+      const frac = byCat[c.id] / total;
+      let a1 = a + frac * Math.PI * 2;
+      if (live.length === 1) a1 = a + Math.PI * 2 - 0.0001;
+      html += `<path d="${arcPath(110, 110, 64, 104, a, a1)}" fill="${css(c.color)}" stroke="${surf}" stroke-width="2" data-cat="${c.id}" style="cursor:pointer"/>`;
+      a = a1;
+    }
+  }
+  svg.innerHTML = html;
+  $('#dcLabel').textContent = '資產類別';
+  $('#dcVal').textContent = live.length ? live.length + ' 類' : '—';
+  svg.querySelectorAll('path').forEach(p => {
+    p.addEventListener('mousemove', e => {
+      const c = CATS.find(x => x.id === p.dataset.cat);
+      showTip(e, `<b>${c.name}</b><br><span class="amt">${money(byCat[c.id])}</span> · ${fmt(byCat[c.id] / total * 100, 1)}%`);
+      p.setAttribute('opacity', '.85');
+    });
+    p.addEventListener('mouseleave', () => { hideTip(); p.removeAttribute('opacity'); });
+  });
+}
+const tip = $('#tip');
+function showTip(e, h) { tip.innerHTML = h; tip.style.display = 'block'; tip.style.left = (e.clientX + 14) + 'px'; tip.style.top = (e.clientY + 14) + 'px'; }
+function hideTip() { tip.style.display = 'none'; }
+
+function hasTargets() { return CATS.some(c => +S.targets[c.id] > 0); }
+function renderLegend(byCat, total) {
+  const T = hasTargets();
+  let h = `<tr><th>類別</th><th>金額</th><th>比例</th>${T ? '<th>目標</th><th>調整</th>' : ''}</tr>`;
+  for (const c of CATS) {
+    const v = byCat[c.id], pct = total ? v / total * 100 : 0;
+    let extra = '';
+    if (T) {
+      const t = +S.targets[c.id] || 0, d = total * t / 100 - v;
+      const cls = Math.abs(d) < total * 0.001 ? '' : d > 0 ? 'diff-buy' : 'diff-sell';
+      extra = `<td>${t ? t + '%' : '—'}</td><td class="${cls} amt">${Math.abs(d) < total * 0.001 ? '—' : (d > 0 ? '買 ' : '賣 ') + money(Math.abs(d))}</td>`;
+    }
+    h += `<tr class="${v ? '' : 'zero'}"><td><span class="sw" style="background:var(${c.color})"></span>${c.name}</td>` +
+         `<td class="amt">${money(v)}</td><td><b>${fmt(pct, 1)}%</b></td>${extra}</tr>`;
+  }
+  $('#legend').innerHTML = h;
+}
+function renderCcy(vals, total) {
+  const g = {TWD:0, USD:0, BTC:0};
+  vals.forEach(({h, v}) => {
+    if (h.m === 'BTC') g.BTC += v;
+    else if (h.m === 'CASH') g[h.code] += v;
+    else g[h.m === 'TW' ? 'TWD' : 'USD'] += v;
+  });
+  const parts = [['TWD', '台幣資產', '--s3'], ['USD', '美元資產', '--s1'], ['BTC', '比特幣', '--s5']];
+  $('#ccyBar').innerHTML = total ? parts.filter(p => g[p[0]] > 0).map(p =>
+    `<span style="width:${g[p[0]] / total * 100}%;background:var(${p[2]})" title="${p[1]}"></span>`).join('') : '';
+  $('#ccyChips').innerHTML = parts.map(p =>
+    `<span><span class="sw" style="background:var(${p[2]})"></span>${p[1]} ${total ? fmt(g[p[0]] / total * 100, 1) : 0}%</span>`).join('');
+}
+
+function esc(s) { return String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
+function renderHoldings(vals, total, byCat) {
+  const box = $('#holdings');
+  if (!S.holdings.length) { box.innerHTML = '<div class="empty">還沒有資料，從上方「新增持有」開始。</div>'; return; }
+  let html = '';
+  for (const c of CATS) {
+    const items = vals.filter(x => x.cat === c.id);
+    if (!items.length) continue;
+    html += `<div class="group"><div class="group-h"><span class="sw" style="background:var(${c.color})"></span>${c.name}` +
+            `<span class="muted small">${total ? fmt(byCat[c.id] / total * 100, 1) : 0}%</span><span class="gv amt">${money(byCat[c.id])}</span></div>`;
+    for (const {h, v} of items) {
+      const inf = C.info[qkey(h)] || {}, pr = priceOf(h);
+      let codeHtml, pxHtml, unit;
+      if (h.m === 'CASH') {
+        codeHtml = `<b>${h.code === 'USD' ? '美元現金' : '台幣現金'}</b>`;
+        pxHtml = h.code === 'USD' ? `<span class="muted">× ${fmt(fx(), 2)}</span>` : '';
+        unit = h.code;
+      } else {
+        const canTag = h.m !== 'BTC';
+        const isEtf = c.id === 'usetf' || c.id === 'twetf';
+        codeHtml = `<b>${esc(h.code)}</b>` + (canTag ? `<span class="tag" data-act="kind" data-id="${h.id}" title="點一下切換個股/ETF">${isEtf ? 'ETF' : '個股'}</span>` : '') +
+                   `<span class="nm">${esc(h.m === 'BTC' ? 'Bitcoin' : (inf.name || (h.m === 'TW' ? '台股' : '美股')))}</span>`;
+        const q = pr.q; const cur = pr.ccy === 'USD' ? 'US$' : '';
+        if (pr.p != null && pr.src !== 'manual') {
+          const ch = q && q.prev ? (q.p / q.prev - 1) * 100 : null;
+          pxHtml = `${cur}${fmt(pr.p, pr.p < 10 ? 3 : 2)}` +
+            (ch != null ? ` <span class="${ch > 0 ? 'up' : ch < 0 ? 'down' : ''}">${ch > 0 ? '▲' : ch < 0 ? '▼' : ''}${fmt(Math.abs(ch), 2)}%</span>` : '') +
+            `<span class="d">${q.live ? '即時 ' : '收盤 '}${q.date ? q.date.slice(5) : ''} · <a href="#" data-act="manual" data-id="${h.id}" class="muted">手動</a></span>`;
+        } else {
+          pxHtml = `<input class="manual" type="number" step="any" inputmode="decimal" placeholder="手動價格" value="${h.manual || ''}" data-act="manualIn" data-id="${h.id}">` +
+                   `<span class="d">${h.manual ? '手動價 · <a href="#" data-act="auto" data-id="' + h.id + '" class="muted">改回自動</a>' : '尚無報價'}</span>`;
+        }
+        unit = h.m === 'BTC' ? '顆' : '股';
+      }
+      html += `<div class="row"><div class="code">${codeHtml}</div>` +
+        `<div class="qtyc"><input class="qty amt" type="number" step="any" inputmode="decimal" min="0" value="${h.qty}" data-act="qty" data-id="${h.id}" aria-label="${unit}"></div>` +
+        `<div class="px">${pxHtml}</div>` +
+        `<div class="val"><span class="amt">${money(v)}</span><span class="pct">${total ? fmt(v / total * 100, 1) : 0}%</span></div>` +
+        `<button class="del" data-act="del" data-id="${h.id}" title="刪除">×</button></div>`;
+    }
+    html += '</div>';
+  }
+  box.innerHTML = html;
+}
+
+/* ---------- targets ---------- */
+function renderTargets() {
+  $('#tgrid').innerHTML = CATS.map(c =>
+    `<label><span><span class="sw" style="background:var(${c.color})"></span>${c.name} %</span>` +
+    `<input type="number" min="0" max="100" step="any" inputmode="decimal" data-t="${c.id}" value="${S.targets[c.id] || ''}"></label>`).join('');
+  updTsum();
+}
+function updTsum() {
+  const s = CATS.reduce((a, c) => a + (+S.targets[c.id] || 0), 0);
+  $('#tsum').innerHTML = s ? `目前合計 <b>${fmt(s, 1)}%</b>${Math.abs(s - 100) > 0.01 ? '（建議剛好 100%）' : ' ✓'}` : '';
+}
+$('#tgrid').addEventListener('input', e => {
+  const k = e.target.dataset.t; if (!k) return;
+  const v = parseFloat(e.target.value); if (v > 0) S.targets[k] = v; else delete S.targets[k];
+  save(); updTsum(); render();
+});
+
+/* ---------- events ---------- */
+function touched() { if (S.sample) { S.sample = false; } save(); }
+function findH(id) { return S.holdings.find(h => h.id === id); }
+
+$('#holdings').addEventListener('change', e => {
+  const t = e.target, h = findH(t.dataset.id); if (!h) return;
+  if (t.dataset.act === 'qty') { h.qty = Math.max(0, parseFloat(t.value) || 0); touched(); render(); }
+  if (t.dataset.act === 'manualIn') { const v = parseFloat(t.value); if (v > 0) h.manual = v; else delete h.manual; touched(); render(); }
+});
+$('#holdings').addEventListener('click', e => {
+  const t = e.target.closest('[data-act]'); if (!t) return;
+  const h = findH(t.dataset.id); if (!h) return;
+  const a = t.dataset.act;
+  if (a === 'del') { S.holdings = S.holdings.filter(x => x !== h); touched(); render(); }
+  if (a === 'kind') { h.kind = /etf$/.test(catOf(h)) ? 'stock' : 'etf'; touched(); render(); }
+  if (a === 'manual') { e.preventDefault(); h.manual = priceOf(h).p || 0; if (!h.manual) delete h.manual; else h.manual = +h.manual; touched(); render(); }
+  if (a === 'auto') { e.preventDefault(); delete h.manual; touched(); render(); if (!C.q[qkey(h)]) refresh(h); }
+});
+
+function addHolding() {
+  let code = $('#addCode').value.trim().toUpperCase().replace(/\.TW(O)?$/, '');
+  const qty = parseFloat($('#addQty').value);
+  if (!code) { $('#addCode').focus(); return; }
+  if (!(qty > 0)) { $('#addQty').focus(); return; }
+  const m = code === 'BTC' ? 'BTC' : /^\d/.test(code) ? 'TW' : 'US';
+  if (m === 'US') code = code.replace(/\./g, '-');
+  const ex = S.holdings.find(h => h.m === m && h.code === code);
+  let h;
+  if (ex) { ex.qty = +(ex.qty + qty).toFixed(8); h = ex; }
+  else { h = {id:uid(), m, code, qty}; S.holdings.push(h); }
+  touched();
+  $('#addCode').value = ''; $('#addQty').value = ''; $('#addCode').focus();
+  render(); refresh(h);
+}
+$('#addBtn').onclick = addHolding;
+$('#addQty').addEventListener('keydown', e => { if (e.key === 'Enter') addHolding(); });
+$('#addCode').addEventListener('keydown', e => { if (e.key === 'Enter') $('#addQty').focus(); });
+function addCash() {
+  const ccy = $('#cashCcy').value, amt = parseFloat($('#cashAmt').value);
+  if (!(amt > 0)) { $('#cashAmt').focus(); return; }
+  const ex = S.holdings.find(h => h.m === 'CASH' && h.code === ccy);
+  if (ex) ex.qty = +(ex.qty + amt).toFixed(2); else S.holdings.push({id:uid(), m:'CASH', code:ccy, qty:amt});
+  $('#cashAmt').value = ''; touched(); render();
+}
+$('#addCash').onclick = addCash;
+$('#cashAmt').addEventListener('keydown', e => { if (e.key === 'Enter') addCash(); });
+
+$('#ccySeg').addEventListener('click', e => { const c = e.target.dataset.c; if (c) { S.ccy = c; save(); render(); } });
+$('#hideBtn').onclick = () => { S.hide = !S.hide; save(); render(); };
+$('#refreshBtn').onclick = () => refresh();
+$('#clearSample').onclick = () => { S.holdings = []; S.sample = false; save(); render(); $('#addCode').focus(); };
+
+$('#exportBtn').onclick = async () => {
+  const txt = JSON.stringify({v:1, holdings:S.holdings, targets:S.targets, ccy:S.ccy});
+  $('#backupTxt').value = txt;
+  try { await navigator.clipboard.writeText(txt); $('#exportBtn').textContent = '已複製 ✓'; setTimeout(() => $('#exportBtn').textContent = '複製備份文字', 1600); } catch(e) { $('#backupTxt').select(); }
+};
+$('#importBtn').onclick = () => {
+  try {
+    const d = JSON.parse($('#backupTxt').value);
+    if (!Array.isArray(d.holdings)) throw 0;
+    if (!confirm(`要用備份的 ${d.holdings.length} 筆資料取代目前的資料嗎？`)) return;
+    S.holdings = d.holdings.map(h => ({...h, id:h.id || uid()})); S.targets = d.targets || {}; S.ccy = d.ccy || 'TWD'; S.sample = false;
+    save(); renderTargets(); render(); refresh();
+  } catch(e) { alert('備份文字格式不正確'); }
+};
+
+/* ---------- start ---------- */
+renderTargets();
+if (hasTargets()) $('#targetBox').open = true;
+render(); setStatus();
+refresh();
+})();
+</script>
+</body>
+</html>
